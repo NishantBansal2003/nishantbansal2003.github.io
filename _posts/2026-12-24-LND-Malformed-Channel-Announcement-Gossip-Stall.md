@@ -1,6 +1,6 @@
 ---
 title: "LND: Malformed Channel Announcement Gossip Stall"
-date: 2026-09-24 10:30:00 +0530
+date: 2026-12-24 10:30:00 +0530
 categories: [Lightning, Security]
 tags: [lnd, deadlock, bolt7, fuzzing, smite]
 description: Technical analysis of a gossip stall in LND triggered by malformed channel announcements.
@@ -8,23 +8,24 @@ image:
   path: /assets/img/lnd-malformed-channel-announcement-gossip-stall.png
   alt: Malformed channel announcements stalling an LND node's gossiper
 disclosure:
-  affected: "v0.19.0 through v0.20.0"
-  fixed: v0.20.1
-  fixed_url: https://github.com/lightningnetwork/lnd/releases/tag/v0.20.1-beta
+  affected: "v0.19.0 through v0.20.x"
+  fixed: "v0.21.0"
+  fixed_url: https://github.com/lightningnetwork/lnd/releases/tag/v0.21.0-beta
   impact: Remote gossip stall
-republished_from: https://security.lightning.engineering/2026/09/21/lnd-gossip-validation-barrier-stall.html
+republished_from: https://lnfuzz.org/advisories/lnd-gossip-validation-barrier-stall/
 ---
 
-LND v0.19.0 through v0.20.0 can send two validation results for a gossip message on a channel that has room for only one.
+LND v0.19.0 through v0.20.x can send two validation results for a gossip message on a channel that has room for only one.
 The goroutine processing the message blocks forever and never releases its slot in the gossiper's validation barrier, which limits in-flight gossip processing to 1,000 messages.
 An attacker that sends **1,000** such announcements occupies every slot, causing the node to stop processing gossip entirely, effectively cutting it off from the routing network.
 LND keeps running but hangs on graceful shutdown, so the operator must kill it to recover, and the attack can be easily repeated after it restarts.
 
-Upgrade to [LND v0.20.1](https://github.com/lightningnetwork/lnd/releases/tag/v0.20.1-beta) or later.
+Upgrade to [LND v0.21.0](https://github.com/lightningnetwork/lnd/releases/tag/v0.21.0-beta) or later.
+v0.20.1 through v0.20.8 fix the direct attack but are still vulnerable to a [delayed variant](#the-delayed-variant).
 
 ## Background
 
-Nodes learn the channel graph from [BOLT 7](https://github.com/lightning/bolts/blob/152897261850d93c4f4597f39cf22d7d22d6ede6/07-routing-gossip.md) gossip.
+Nodes learn the channel graph from [BOLT 7](https://github.com/lightning/bolts/blob/3da6506f5fe80b01a6482872e22848a17cc9a6d4/07-routing-gossip.md) gossip.
 A `channel_announcement` identifies a channel by its `short_channel_id` and names its two endpoints, `node_id_1` and `node_id_2`.
 
 LND processes each incoming gossip message in its own goroutine.
@@ -36,7 +37,7 @@ For messages from peers, [`ProcessRemoteAnnouncement`](https://github.com/lightn
 
 ## The vulnerability
 
-LND v0.19.0 through v0.20.0 process each gossip message and then notify its dependent jobs in [`handleNetworkMessages`](https://github.com/lightningnetwork/lnd/blob/eaa7bcf67ad1ed9884ca6aad3931c2b9dc81bbeb/discovery/gossiper.go#L1629-L1687):
+LND v0.19.0 through v0.20.x process each gossip message and then notify its dependent jobs in [`handleNetworkMessages`](https://github.com/lightningnetwork/lnd/blob/eaa7bcf67ad1ed9884ca6aad3931c2b9dc81bbeb/discovery/gossiper.go#L1629-L1687):
 
 ```go
 func (d *AuthenticatedGossiper) handleNetworkMessages(ctx context.Context,
@@ -89,12 +90,37 @@ From then on, anything that hands the gossiper an announcement or update blocks:
 A restart clears the stall, but the attacker can easily repeat the attack.
 LND still handles on-chain events, including expiring HTLCs, so funds are not at risk.
 
+### The delayed variant
+
+The same leak can also be triggered with a delay.
+If a `channel_announcement` references a block the victim hasn't reached yet, [`isPremature`](https://github.com/lightningnetwork/lnd/blob/f9e3825601755701a1d5887d7ea0289776544d7f/discovery/gossiper.go#L2201-L2252) caches a copy with a new error channel that has [a buffer of one](https://github.com/lightningnetwork/lnd/blob/f9e3825601755701a1d5887d7ea0289776544d7f/discovery/gossiper.go#L2231).
+When that block arrives, [`resendFutureMessages`](https://github.com/lightningnetwork/lnd/blob/f9e3825601755701a1d5887d7ea0289776544d7f/discovery/gossiper.go#L793-L835) reprocesses the copy, its [second send](https://github.com/lightningnetwork/lnd/blob/f9e3825601755701a1d5887d7ea0289776544d7f/discovery/gossiper.go#L1673-L1679) blocks forever, and its validation barrier slot leaks.
+
+The attack is the same as [above](#the-attack), except each `short_channel_id` refers to a future block height, so the slots leak once the victim reaches it.
+
 ## The fix
 
 [PR #10540](https://github.com/lightningnetwork/lnd/pull/10540), merged 2026-02-04 and backported to v0.20.1 in [PR #10554](https://github.com/lightningnetwork/lnd/pull/10554), gives `ProcessRemoteAnnouncement`'s error channel [a buffer of two](https://github.com/lightningnetwork/lnd/blob/f9e3825601755701a1d5887d7ea0289776544d7f/discovery/gossiper.go#L890).
-The second send from `SignalDependents` now fits in the buffer instead of blocking, so the goroutine returns and releases its validation barrier slot.
+That stops the direct attack, but cached premature announcements still get an error channel with a buffer of one, leaving v0.20.1 through v0.20.8 open to the [delayed variant](#the-delayed-variant).
+[Lightning Labs' advisory](https://security.lightning.engineering/2026/09/21/lnd-gossip-validation-barrier-stall.html) lists v0.20.1 as patched because it covers only the direct attack.
 
-See also [Lightning Labs' advisory](https://security.lightning.engineering/2026/09/21/lnd-gossip-validation-barrier-stall.html).
+[PR #10589](https://github.com/lightningnetwork/lnd/pull/10589), merged 2026-04-11 and released in v0.21.0, replaces every error channel in the `discovery` package with an `actor.Promise[error]`, whose [`Complete`](https://github.com/lightningnetwork/lnd/blob/a54a4d4e501ee7efc58b993a598d4a487ccbd847/actor/future.go#L60-L70) never blocks and keeps only the first result:
+
+```go
+func (p *promiseImpl[T]) Complete(result fn.Result[T]) bool {
+	var success bool
+	p.fut.completeOnce.Do(func() {
+		p.fut.resultCache.Store(&result)
+		close(p.fut.done)
+
+		success = true
+	})
+
+	return success
+}
+```
+
+A second result is now dropped instead of blocking, so the goroutine always returns and releases its slot.
 
 ## Discovery
 
@@ -104,19 +130,25 @@ Matt found it with smite as a hang on shutdown and fixed it in [PR #10540](https
 
 I found it with the gossip fuzz target later proposed in [PR #10605](https://github.com/lightningnetwork/lnd/pull/10605), realized that each stuck goroutine also leaks a validation barrier slot, and reported the resulting gossiper stall privately to Lightning Labs so the fix would be backported.
 
+Days after v0.20.1 was released, I found the delayed variant with [the same fuzz target](https://github.com/lightningnetwork/lnd/pull/10605) and reported it to Lightning Labs, which led them to remove the error channels entirely in [PR #10589](https://github.com/lightningnetwork/lnd/pull/10589).
+
 ### Timeline
 
 - **2026-02-02:** [PR #10540](https://github.com/lightningnetwork/lnd/pull/10540) opened to fix the shutdown hang found by smite.
-- **2026-02-03:** Nishant found the same bug with the gossip fuzz target.
-- **2026-02-04:** Fix merged as PR #10540.
+- **2026-02-03:** I found the same bug with the gossip fuzz target.
+- **2026-02-04:** First fix merged as PR #10540.
 - **2026-02-05:** Gossiper stall reported privately to Lightning Labs, who agreed to backport the fix.
 - **2026-02-06:** Backport merged as [PR #10554](https://github.com/lightningnetwork/lnd/pull/10554).
-- **2026-02-12:** [LND v0.20.1](https://github.com/lightningnetwork/lnd/releases/tag/v0.20.1-beta) released with the fix.
-- **2026-09-21:** [Public disclosure](https://security.lightning.engineering/2026/09/21/lnd-gossip-validation-barrier-stall.html) by Lightning Labs.
-- **2026-09-24:** Public disclosure.
+- **2026-02-12:** [LND v0.20.1](https://github.com/lightningnetwork/lnd/releases/tag/v0.20.1-beta) released with the first fix.
+- **2026-02-16:** Delayed variant reported privately to Lightning Labs.
+- **2026-02-18:** [PR #10589](https://github.com/lightningnetwork/lnd/pull/10589) opened to remove the error channels.
+- **2026-04-11:** Full fix merged as PR #10589.
+- **2026-06-05:** [LND v0.21.0](https://github.com/lightningnetwork/lnd/releases/tag/v0.21.0-beta) released with the full fix.
+- **2026-09-21:** [Public disclosure](https://security.lightning.engineering/2026/09/21/lnd-gossip-validation-barrier-stall.html) of the direct attack by Lightning Labs.
+- **2026-12-24:** Public disclosure of the delayed variant.
 
 ## Takeaways
 
-- **Upgrade to LND v0.20.1 or later.**
-- **Treat hangs as security bugs.**
-  A stuck goroutine can hold shared resources that peers can exhaust.
+- **Upgrade to LND v0.21.0 or later.**
+- **Fix the root cause, not just the reported path.**
+  A quick workaround for one path often leaves others open.
