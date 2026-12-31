@@ -1,0 +1,52 @@
+---
+layout: null
+permalink: /feed.xml
+# Overrides Chirpy's feed, which only links to posts, to include the full text
+# and preview image. Clean-up for readers happens in _plugins/feed-content.rb.
+---
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="{{ site.lang }}">
+  <id>{{ '/' | absolute_url }}</id>
+  <title>{{ site.title | xml_escape }}</title>
+  <subtitle>{{ site.description | xml_escape }}</subtitle>
+  <updated>{{ site.time | date_to_xmlschema }}</updated>
+  <author>
+    <name>{{ site.social.name | xml_escape }}</name>
+    <uri>{{ '/' | absolute_url }}</uri>
+  </author>
+  <link rel="self" type="application/atom+xml" href="{{ page.url | absolute_url }}"/>
+  <link rel="alternate" type="text/html" hreflang="{{ site.lang }}" href="{{ '/' | absolute_url }}"/>
+  <generator uri="https://jekyllrb.com/" version="{{ jekyll.version }}">Jekyll</generator>
+  <rights>© {{ 'now' | date: '%Y' }} {{ site.social.name | xml_escape }}</rights>
+  <icon>{{ '/assets/img/favicons/favicon-96x96.png' | absolute_url }}</icon>
+  <logo>{{ site.social_preview_image | absolute_url }}</logo>
+{%- for post in site.posts %}
+  {%- assign post_url = post.url | absolute_url %}
+  {%- assign image = post.image.path | default: post.image %}
+  {%- assign image_alt = post.image.alt | default: post.title | xml_escape %}
+  <entry>
+    <id>{{ post_url }}</id>
+    <title>{{ post.title | xml_escape }}</title>
+    <link rel="alternate" type="text/html" href="{{ post_url }}"/>
+    <published>{{ post.date | date_to_xmlschema }}</published>
+    <updated>{{ post.last_modified_at | default: post.date | date_to_xmlschema }}</updated>
+    <author>
+      <name>{{ post.author | default: site.social.name | xml_escape }}</name>
+    </author>
+    {%- for category in post.categories %}
+    <category term="{{ category | xml_escape }}"/>
+    {%- endfor %}
+    <summary>{% capture summary %}{% include post-summary.html max_length=400 %}{% endcapture %}{{ summary | xml_escape }}</summary>
+    {%- capture body %}
+      {%- if image %}<p><img src="{{ image | absolute_url }}" alt="{{ image_alt }}"></p>
+{% endif %}
+      {{- post.content }}
+    {%- endcapture %}
+    {%- if image %}
+    <media:thumbnail url="{{ image | absolute_url | xml_escape }}"/>
+    <media:content url="{{ image | absolute_url | xml_escape }}" medium="image"/>
+    {%- endif %}
+    <content type="html">{{ body | feed_content: post_url | xml_escape }}</content>
+  </entry>
+{%- endfor %}
+</feed>
