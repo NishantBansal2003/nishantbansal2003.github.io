@@ -7,11 +7,21 @@
     fixed_url: https://github.com/.../releases/tag/v26.04.1
     impact: Remote node crash   # optional
 
+  For fixes in several releases, make fixed and fixed_url lists in the same order:
+
+    fixed: [v0.20.6, v0.21.0]
+    fixed_url:
+      - https://github.com/.../releases/tag/v0.20.6
+      - https://github.com/.../releases/tag/v0.21.0
+
   _plugins/disclosure-box.rb adds it to every post that has this block.
   Styles live in assets/css/jekyll-theme-chirpy.scss.
 {%- endcomment -%}
 {%- assign d = page.disclosure -%}
 {%- if d -%}
+{%- comment -%} compact turns a single value into a one-item list. {%- endcomment -%}
+{%- assign fixed = d.fixed | compact -%}
+{%- assign fixed_urls = d.fixed_url | compact -%}
 <div class="disclosure">
   <div>
     <span class="disclosure-label">Affected</span>
@@ -19,7 +29,13 @@
   </div>
   <div>
     <span class="disclosure-label">Fixed in</span>
-    <span>{%- if d.fixed_url -%}<a href="{{ d.fixed_url }}">{{ d.fixed }}</a>{%- else -%}{{ d.fixed }}{%- endif -%}</span>
+    <span>
+      {%- for version in fixed -%}
+        {%- assign url = fixed_urls[forloop.index0] -%}
+        {%- unless forloop.first -%}{%- if forloop.last %} and {% else %}, {% endif -%}{%- endunless -%}
+        {%- if url -%}<a href="{{ url }}">{{ version }}</a>{%- else -%}{{ version }}{%- endif -%}
+      {%- endfor -%}
+    </span>
   </div>
   {%- if d.impact %}
   <div>
