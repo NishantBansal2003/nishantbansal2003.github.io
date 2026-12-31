@@ -15,7 +15,7 @@ image:
   alt: One-line description of the cover image
 disclosure:
   affected: "vX through vY"
-  fixed: vZ
+  fixed: vZ  # for several releases, make fixed and fixed_url lists in the same order
   fixed_url: https://github.com/.../releases/tag/vZ
   impact: Remote node crash
 ---
