@@ -2,7 +2,7 @@
 #
 # Create a new post from tools/post-template.md
 #
-# Usage: tools/new-post.sh "CLN: Some Bug DoS" [YYYY-MM-DD]
+# Usage: tools/new-post.sh "Bitcoin Core: Some Bug" [YYYY-MM-DD]
 
 set -eu
 
@@ -14,13 +14,13 @@ fi
 title="$1"
 date="${2:-$(date +%F)}"
 
-# "CLN: Some Bug DoS" -> "CLN-Some-Bug-DoS", matching the existing post URLs
+# "Bitcoin Core: Some Bug" -> "Bitcoin-Core-Some-Bug", matching the existing post URLs
 slug="$(printf '%s' "$title" | sed -E 's/: +/-/g; s/ +/-/g; s/[^A-Za-z0-9-]//g')"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 post="$root/_posts/$date-$slug.md"
 impl="${title%%:*}"
-impl_tag="$(printf '%s' "$impl" | tr '[:upper:]' '[:lower:]')"
+impl_tag="$(printf '%s' "$impl" | tr '[:upper:]' '[:lower:]' | tr -s ' ' '-')"
 image_slug="$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')"
 
 if [[ -e $post ]]; then
@@ -31,7 +31,7 @@ fi
 sed -e "s|IMPL: Short Bug Name|$title|" \
   -e "s|DATE|$date|" \
   -e "s|SLUG|$image_slug|" \
-  -e "s|\[impl,|[$impl_tag,|" \
+  -e "s|\[impl\]|[$impl_tag]|" \
   -e "s|IMPL|$impl|g" \
   "$root/tools/post-template.md" >"$post"
 

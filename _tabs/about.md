@@ -4,9 +4,9 @@ icon: fas fa-info-circle
 order: 4
 ---
 
-I'm **Nishant Bansal**, a Bitcoin Lightning Network security researcher.
+I'm **Nishant Bansal**, a Bitcoin protocol security researcher, currently focused on the Lightning Network.
 
-I find bugs that let a malicious peer crash a node or steal its funds in Lightning implementations (LND, Core Lightning, Eclair and LDK).
+I look for bugs that let a malicious peer crash a node or steal its funds, mainly in LND, Core Lightning, Eclair and LDK.
 I report them privately and write them up here once the disclosure period ends.
 
 To find them, I mostly use:

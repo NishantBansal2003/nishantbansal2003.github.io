@@ -1,5 +1,3 @@
-Security research and vulnerability disclosures across Bitcoin Lightning Network implementations: denial-of-service, fund theft, and protocol edge cases, mostly found by fuzzing.
+Security research and vulnerability disclosures across Bitcoin protocols, currently focused on Lightning implementations.
 
-Read it at <https://nishantbansal2003.github.io>.
-
-_By Nishant Bansal_
+[Read the blog](https://nishantbansal2003.github.io).

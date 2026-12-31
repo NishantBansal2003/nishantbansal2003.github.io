@@ -6,10 +6,11 @@
  * - The accent is only for clickable text and the current position
  *   (links, active TOC item, checked boxes), plus the disclosure box,
  *   the one accent-tinted block (--accent-bg / --accent-border).
+ * - Red is reserved for the Impact value.
  * - Notes (info prompts) are neutral grey, so they read apart from it.
  * - Hover: the text and its own line (underline or tag/button border)
  *   turn accent; any hover background is neutral grey.
- * - Everything else is neutral grey; no greys are blue-tinted.
+ * - Prefer neutral greys for supporting text and surfaces.
  * - Focus (keyboard): an accent ring, never the browser's blue.
  *
  * Light mode uses a darker orange than Bitcoin orange so that link text
@@ -17,20 +18,20 @@
  */
 
 @mixin light {
-  --accent: #b45309;
-  --accent-underline: rgb(180 83 9 / 30%);
+  --accent: #a94e08;
+  --accent-underline: rgb(169 78 8 / 30%);
   --hover-bg: rgb(0 0 0 / 5%);
   --subtle-bg: rgb(0 0 0 / 3%);
   --soft-border: #e5e5e5;
-  --focus-ring: rgb(180 83 9 / 35%);
+  --focus-ring: rgb(169 78 8 / 35%);
   --accent-bg: rgb(247 147 26 / 7%);
   --accent-border: rgb(247 147 26 / 30%);
 
   /* Bootstrap's own link color (used where Chirpy doesn't set one) */
   --bs-link-color: var(--accent);
-  --bs-link-color-rgb: 180, 83, 9;
+  --bs-link-color-rgb: 169, 78, 8;
   --bs-link-hover-color: var(--accent);
-  --bs-link-hover-color-rgb: 180, 83, 9;
+  --bs-link-hover-color-rgb: 169, 78, 8;
 
   /* accent */
   --link-color: var(--accent);
@@ -49,8 +50,10 @@
   --tag-border: var(--soft-border);
   --categories-icon-hover-color: var(--heading-color);
 
-  /* Chirpy's cool greys made neutral */
-  --mask-bg: #c4c4c4;
+  /* Text and surfaces */
+  --text-muted-color: #646464;
+  --card-hover-bg: rgb(0 0 0 / 8%);
+  --impact-color: #b3153a;
   --sidebar-bg: #f7f7f7;
   --search-icon-color: #c4c4c4;
   --search-tag-bg: #f7f7f7;
@@ -90,10 +93,13 @@
   --prompt-info-bg: var(--subtle-bg);
   --tag-border: var(--soft-border);
 
-  /* Chirpy's blue-tinted greys made neutral */
+  /* Text and surfaces */
   --sidebar-btn-bg: #242424;
   --btn-share-color: #757575;
-  --card-hover-bg: #3a3a3d;
+  --card-hover-bg: rgb(255 255 255 / 8%);
+  --text-muted-color: #aaa;
+  --site-title-color: #aaa;
+  --impact-color: #ff8398;
   --highlighter-rouge-color: #d0d0d0;
   --menu-active-color: rgb(255 255 255 / 63%);
 }
@@ -145,7 +151,6 @@
   --bs-btn-active-color: var(--link-color);
   --bs-btn-active-bg: var(--hover-bg);
   --bs-btn-active-border-color: var(--soft-border);
-  --bs-btn-active-shadow: none;
   --bs-btn-disabled-color: var(--text-muted-color);
   --bs-btn-disabled-border-color: var(--soft-border);
 }
@@ -195,7 +200,11 @@ footer a:hover,
   border-color: var(--link-color) !important;
 }
 
-/* Mastodon share dialog (if enabled in _data/share.yml): same fixed blue */
-.share-mastodon {
-  --wc-stm-form-button-background-color-hover: var(--accent);
+.post-navigation .btn.disabled,
+.post-navigation .btn:hover:not(.disabled)::before {
+  color: var(--text-muted-color);
+}
+
+.disclosure-impact {
+  color: var(--impact-color);
 }

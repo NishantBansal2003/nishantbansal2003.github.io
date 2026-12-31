@@ -52,3 +52,35 @@
     color: var(--text-muted-color);
   }
 }
+
+/* Keep Chirpy's timeline centred at 79px as titles wrap. */
+@media (max-width: 767px) {
+  #archives ul li {
+    display: grid;
+    grid-template-columns: 2rem 4rem 1fr;
+    position: relative;
+    white-space: normal;
+
+    &::before {
+      position: absolute;
+      height: 100%;
+    }
+
+    .date {
+      right: 0;
+    }
+
+    a {
+      margin: 0;
+      padding: 0.75rem 0;
+      line-height: 1.5rem;
+      overflow-wrap: anywhere;
+
+      &::before {
+        position: absolute;
+        left: calc(75px - 6rem);
+        top: calc(1.4rem - 4px);
+      }
+    }
+  }
+}

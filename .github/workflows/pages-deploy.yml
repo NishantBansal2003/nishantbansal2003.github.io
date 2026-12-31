@@ -3,13 +3,11 @@ on:
   push:
     branches:
       - main
-      - master
     paths-ignore:
       - .gitignore
       - README.md
       - LICENSE
       - .vscode/**
-      - tools/**
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -34,41 +32,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Pages
-        id: pages
-        uses: actions/configure-pages@v6
-
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.3
           bundler-cache: true
 
-      # Fails (and blocks the deploy) when the newest Chirpy differs from the
-      # version the site design was checked against (.chirpy-version).
-      - name: Check Chirpy version
-        run: bash tools/check-chirpy-version.sh
-
-      - name: Build site
-        run: bundle exec jekyll b -d "_site${{ steps.pages.outputs.base_path }}"
-        env:
-          JEKYLL_ENV: "production"
-
-      # Fails (and blocks the deploy) if a Chirpy change stops
-      # _sass/_palette.scss from overriding the theme's colors.
-      - name: Check palette
-        run: python3 tools/check-palette.py "_site${{ steps.pages.outputs.base_path }}/assets/css/jekyll-theme-chirpy.css"
-
-      - name: Test site
-        run: |
-          bundle exec htmlproofer _site \
-            \-\-disable-external \
-            \-\-ignore-urls "/^http:\/\/127.0.0.1/,/^http:\/\/0.0.0.0/,/^http:\/\/localhost/"
+      - name: Build and test
+        run: bash tools/test.sh
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: "_site${{ steps.pages.outputs.base_path }}"
+          path: _site
 
   deploy:
     environment:
